@@ -1,0 +1,2 @@
+# Experiment fingerprints hash Python source files.
+*.py text eol=lf

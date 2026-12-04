@@ -52,21 +52,21 @@ def protocols_for(validation):
     return protocols, len(names), eligible
 
 
-def run_segment(root, trial, params, fold, target):
+def run_segment(root, trial, params, fold, target, epoch_budget=MILESTONES[-1]):
     folder = Path(root) / f"trial-{trial:02d}" / f"fold-{fold + 1}"
     folder.mkdir(parents=True, exist_ok=True)
     with FileLock(str(folder / "worker.lock"), timeout=0), (
         folder / "training.log"
     ).open("a", encoding="utf-8", buffering=1) as stream, redirect_stdout(stream):
-        return train_segment(folder, params, fold, target)
+        return train_segment(folder, params, fold, target, epoch_budget)
 
 
-def train_segment(folder, params, fold, target):
+def train_segment(folder, params, fold, target, epoch_budget=MILESTONES[-1]):
     result = folder / f"epoch-{target:02d}.json"
     if result.exists():
         return read(result)
-    validation_mask = previous.rows.ship.isin(previous.folds[fold])
-    fit, validation = previous.rows[~validation_mask], previous.rows[validation_mask]
+    validation_mask = rows.ship.isin(folds[fold])
+    fit, validation = rows[~validation_mask], rows[validation_mask]
     torch.manual_seed(base.SEED)
     model = h.ReIDModel(base.LOCAL, "resnet18", fit.ship.nunique())
     optimizer = torch.optim.SGD([
@@ -75,7 +75,7 @@ def train_segment(folder, params, fold, target):
     ], lr=params["head_lr"], momentum=params["momentum"], weight_decay=params["weight_decay"])
     scheduler = None
     if params["schedule"] == "cosine":
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=MILESTONES[-1])
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epoch_budget)
     checkpoint = folder / "progress.pt"
     completed = 0
     if checkpoint.exists():
@@ -93,15 +93,15 @@ def train_segment(folder, params, fold, target):
     for epoch in range(completed + 1, target + 1):
         seed = base.SEED + epoch
         torch.manual_seed(seed)
-        loss = h.train_epoch(model, fit, previous.pixels, optimizer, "cpu", seed, params["ships"])
+        loss = h.train_epoch(model, fit, pixels, optimizer, "cpu", seed, params["ships"])
         if scheduler is not None:
             scheduler.step()
         h.atomic_write(checkpoint, lambda path: torch.save(
             dict(epoch=epoch, recipe=params, model=model.state_dict(), optimizer=optimizer.state_dict(),
                  scheduler=scheduler.state_dict() if scheduler is not None else None), path))
-        print(f"{datetime.now():%H:%M:%S} Saved epoch {epoch}/{MILESTONES[-1]}, loss {loss:.4f}")
+        print(f"{datetime.now():%H:%M:%S} Saved epoch {epoch}/{epoch_budget}, loss {loss:.4f}")
     protocols, sar_count, eligible = protocols_for(validation)
-    metrics = h.evaluate(model, protocols, previous.pixels, "cpu", 8)
+    metrics = h.evaluate(model, protocols, pixels, "cpu", 8)
     if eligible:
         same_sensor = next(row for row in metrics if row["protocol"] == "SAR → SAR")
         if same_sensor["queries"] != eligible:

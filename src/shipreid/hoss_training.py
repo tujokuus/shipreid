@@ -191,12 +191,14 @@ def triplet(features, labels):
 
 
 def crop_sizes(model, pixels, names, device):
+    if hasattr(model, "size_features"):
+        return model.size_features(pixels, names, device)
     if model.name == "transoss":
         return torch.tensor([pixels[n].info["transoss_size"] for n in names], dtype=torch.float32, device=device)
     return None
 
 
-def train_epoch(model, fit, pixels, optimizer, device, seed, ships_per_batch):
+def train_epoch(model, fit, pixels, optimizer, device, seed, ships_per_batch, *, crops_per_sensor=1):
     model.train()
     if model.name == "dinov3_small":
         model.encoder.eval()
@@ -222,11 +224,15 @@ def train_epoch(model, fit, pixels, optimizer, device, seed, ships_per_batch):
         for ship in batch:
             parts = groups[ship]
             if len(parts) == 2:
-                pair = [rng.choice(part) for part in parts]
+                if crops_per_sensor == 1:
+                    pair = [rng.choice(part) for part in parts]
+                else:
+                    pair = [name for part in parts for name in
+                            rng.choice(part, min(len(part), crops_per_sensor), replace=False)]
             else:
                 pair = rng.choice(parts[0], 2, replace=len(parts[0]) < 2)
             names.extend(pair)
-            targets.extend([labels[ship]] * 2)
+            targets.extend([labels[ship]] * len(pair))
         x = torch.stack([PREPROCESS(pixels[n]) for n in names]).to(device)
         flip = torch.tensor(rng.random(len(names)) < .5, device=device)
         x[flip] = x[flip].flip(-1)

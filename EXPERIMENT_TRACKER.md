@@ -1,5 +1,35 @@
 # Experiment tracker
 
+## Five-fold ResNet-18 architecture comparison
+
+Started on 2 December 2026. Compare pixels only, native geometry, separate optical and SAR input convolutions, sensor-conditioned feature scale and bias, and cross-sensor alignment at weight 0.1. All five configurations use the same pretrained encoder and 60-epoch SGD recipe. The five development folds reserve 74, 72, 72, 72 and 71 of the 361 official training identities. The 25 development fits finish before the five official refits start. Each refit trains from the pretrained encoder on all 361 training identities and scores the official test, including the additional SAR → SAR protocol.
+
+The runner benchmarks three versus four workers with four PyTorch threads per worker on twelve identical short workloads per configuration. Each worker caches preprocessed tensors in RAM. The runner records the selected configuration in `cpu_benchmark.json` and saves a checkpoint every epoch. Fold and official retrieval results are written separately under `.local/resnet_variants_five_fold/`. [Five-fold runner](scripts/run_resnet_variants_five_fold.py)
+
+## Official HOSS test of the sensor-specific stem
+
+Started on 2 December 2026. The separate optical and SAR first convolutions reached their best measured development cross-sensor mAP at epoch 60 (50.31%). The official recipe was frozen at 60 epochs and refits from the original pair-pretrained encoder on all 361 official training ships. The run uses one four-thread CPU worker with an in-memory tensor cache and an epoch checkpoint. Official evaluation includes the 176 reserved test ships and the additional SAR → SAR protocol. [Official runner](scripts/run_official_trial33.py)
+
+## ResNet-18 sensor-specific stem and alignment
+
+Compare four variants on the fixed 287-ship training and 74-ship validation split. The stem variant uses separate optical and SAR first convolutions initialized from the same pretrained weights. Two raw-SAR variants add mean squared distance between same-ship embeddings at weights 0.1 and 0.5. The MOS-inspired variant combines the existing 5% SAR denoising with the published mean and population variance alignment loss at weight 2.0. It draws up to two distinct crops per sensor for paired ships so the variance term can contribute. All use the original SGD settings and the same pretrained encoder. The pixels-only control resumes from its matching 90-epoch checkpoint to complete the 120-epoch comparison.
+
+Verify inputs with `uv run --locked --group training python scripts/run_resnet_sensor_experiments.py --check-only`. Omit `--check-only` to train using the three-worker, four-thread configuration selected by the six-job CPU pilot. Each worker caches preprocessed input tensors. Use `--workers 1` or `--workers 2` to run fewer fits concurrently. Each model checkpoints after every epoch and records training and validation retrieval, including SAR → SAR, at epochs 1, 10, 20, 36, 60, 90 and 120. The official test remains reserved. [Sensor experiment runner](scripts/run_resnet_sensor_experiments.py)
+
+## ResNet-18 with native crop geometry
+
+Started the full run on 1 December 2026 at 19:11 Helsinki time. The experiment uses the fixed 287-ship training and 74-ship validation split from the official HOSS training set. It compares pixels alone with pixels plus approximate sensor-adjusted native crop width, height and aspect ratio. Feature normalization is fitted on the training crops. Both conditions start from the same pretrained encoder and use the original 90-epoch recipe. The official test remains reserved.
+
+Run `uv run --locked --group training python scripts/run_resnet_geometry.py`. The two conditions run sequentially with four PyTorch threads and a normalized tensor cache, with a resumable checkpoint after each epoch. Retrieval is evaluated within each split at epochs 1, 10, 20, 36, 60 and 90. Training retrieval uses fitting identities and describes how well the model fits those ships. Each condition saves retrieval metrics in `retrieval.csv` and per-epoch training loss in `training_loss.csv`. The combined `comparison.csv` and model weights are under `.local/resnet_geometry/`. [Geometry runner](scripts/run_resnet_geometry.py)
+
+## Official test of the epoch-length recipes
+
+On 1 December 2026, the two training-only development folds selected 90 epochs for the original recipe and 120 for trial 33. The recipes and budgets were frozen before these refits. Each fit starts from the same pretrained encoder and uses all 361 official training ships. The two jobs run concurrently with four PyTorch threads and a tensor cache each, saving model and optimizer state every epoch. Results for the 176 official test ships, including the additional SAR → SAR protocol, are saved under `.local/official_original-90/` and `.local/official_trial33-120/`. [Official runner](scripts/run_official_trial33.py)
+
+## ResNet-18 epoch-length check
+
+Started 1 December 2026. Compare the original constant-rate SGD recipe and trial 33 on development folds 2 and 3. Each of the four fits starts from the same pretrained encoder and scores its 36-, 60-, 90- and 120-epoch checkpoints. Three workers use four PyTorch threads each, cache normalized tensors in RAM and checkpoint after every epoch. The worker count follows the six-job CPU pilot (104 seconds with three four-thread workers versus 115 seconds with two). The official test is reserved. Outputs include per-fold retrieval results and equal-weight cross-sensor means for each recipe and epoch. [Epoch-length runner](scripts/run_epoch_length_check.py)
+
 ## Trial 33 official HOSS evaluation
 
 Trial 33 was frozen before evaluation on 1 December 2026. Its screening mean cross-sensor mAP was 46.01% on the 74-ship development split. The official run starts from the original optical/SAR pretrained encoder and refits for 60 epochs on all 361 official training ships with eight ships per batch, seed 42, constant learning rate 0.0068978713 for the encoder and head, momentum 0.8930283530 and weight decay 0.0001879587. The 176 official test ships are reserved for the final evaluation. The additional SAR → SAR protocol has 33 eligible queries out of 88 and a gallery of 190 SAR images. The refit uses one four-thread worker with an in-memory tensor cache and checkpoints after every epoch. [Official evaluation runner](scripts/run_official_trial33.py)
@@ -72,3 +102,6 @@ Cross-validation pooled the 361 original training ships and 176 original test sh
 For example, the 606 target images from the original test set had three roles in fold 1. The fitting pool contained 367 images from 107 original test ships, validation contained 89 images from 25, and the held-out fold contained 150 images from the remaining 44. The fold-1 model was evaluated on those 44 ships and on the original training ships assigned to that fold. A comparison with the published checkpoint uses the separate official run above.
 
 ResNet-18 led optical-to-SAR mAP in all five folds and SAR-to-optical mAP in four. DEEN led the remaining SAR-to-optical fold. DINOv3-Small had the highest all-to-all Rank-1. These rankings reflect the training budgets used in this experiment.
+## Sensor stem combinations on official-training folds (2026-12-04)
+
+Ten fits compare native geometry plus sensor-specific stems with SAR intensity thresholding plus sensor-specific stems. Both use the previous five development folds and fixed SGD recipe. Each fit caches inputs in RAM, checkpoints after each epoch and evaluates at epochs 60 and 120. Four workers use four PyTorch threads each. The prior 12-job variant pilot measured 81.3 seconds with four workers and 106.2 seconds with three. Epoch-60 comparisons are paired by fold against the archived raw-image controls. The 176 official test ships are reserved. [Training script](scripts/run_resnet_stem_combinations.py)

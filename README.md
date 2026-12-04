@@ -20,6 +20,19 @@ Experiment 15 completed 24 training runs. Each model was trained once on the off
 
 The official runs reserved all 176 benchmark test ships for evaluation. Cross-validation pooled the original train and test ships, trained a fresh model for each fold, and evaluated each ship once in its held-out fold. The two evaluations use different galleries. Use the official columns for comparisons with published TransOSS. [Experiment tracker and split details](EXPERIMENT_TRACKER.md) · [Training notebook](notebooks/experiments/15_hoss_four_model_training.ipynb)
 
+### Sensor-specific ResNet-18 stems on five official-training folds
+
+Both variants used the same five validation folds drawn from the 361 official training ships. Values are unweighted fold means in percent. Direction columns show mAP / Rank-1. Cross-sensor mAP averages the two cross-sensor directions equally.
+
+| Stem variant | Epoch | Cross-sensor mAP | Optical → SAR | SAR → optical | SAR → SAR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native geometry | 60 | 46.86 | 47.11 / 35.18 | 46.60 / 39.92 | 62.24 / 50.40 |
+| Native geometry | 120 | **49.35** | 49.56 / 36.81 | 49.14 / 43.81 | 63.56 / 51.32 |
+| SAR denoising | 60 | 46.19 | 46.51 / 34.08 | 45.88 / 37.94 | 57.28 / 42.72 |
+| SAR denoising | 120 | 46.56 | 46.06 / 32.58 | 47.05 / 40.68 | 57.21 / 42.05 |
+
+Extending training from 60 to 120 epochs improved geometry cross-sensor mAP on all five folds (+2.49 points on average). At 60 epochs the raw-image stem alone scored 46.97%. Its five-fold 120-epoch control and the official 176-ship test scores for both combinations are still pending. The additional same-sensor SAR search excluded self-matches. Eligible/total SAR queries were 74/101, 70/97, 84/104, 64/94 and 60/92, with respective gallery sizes of 101, 97, 104, 94 and 92. [Five-fold controls](scripts/run_resnet_variants_five_fold.py) · [Stem combinations](scripts/run_resnet_stem_combinations.py)
+
 ### Optical/SAR pretraining and ResNet-18 fine-tuning on pooled folds
 
 Each ResNet-18 started from ImageNet weights and completed one contrastive epoch over 55,654 optical/SAR pairs. We compared pretraining batches of 8 and 16 pairs on the same five held-out HOSS folds. Within each fold, both runs used the same learning rate and tested fine-tuning batches of 4 and 8 ships for up to 60 epochs. Inner validation selected the batch and checkpoint by mean mAP across the two cross-sensor directions, with early stopping after 10 epochs without improvement.

@@ -1,0 +1,19 @@
+Finding the same ship in radar and optical satellite images
+
+Can a radar image identify a ship when all available matches for that vessel are optical photographs? I studied this question on HOSS, a benchmark of satellite image crops with known ship identities. Given one crop, the model ranks gallery images by visual similarity. In the project’s mixed-gallery evaluation on the official HOSS split, each of 88 synthetic aperture radar (SAR) queries had a match among 593 images.
+
+Study design
+
+I pretrained a ResNet-18 encoder on 55,654 optical/SAR image pairs. Fine-tuning experiments covered crop size and aspect ratio, separate input layers for each sensor, and SAR denoising. In the final comparison, I fine-tuned the same architecture on either both sensors or SAR alone. Frozen DINOv3-Small features provided a third baseline. I used five identity-disjoint folds of the 361 official training ships for development and evaluated the final models on the 176 official test ships.
+
+Results
+
+Among the four configurations evaluated in this comparison, the jointly fine-tuned ResNet achieved the highest mixed-gallery mean average precision (mAP), 22.65%, and returned the correct ship first for 16 of 88 queries (18.18% Rank-1). mAP accounts for the positions of all relevant gallery images. SAR-only fine-tuning reached 16.09% mAP at epoch 60 and 14.88% at epoch 120. Frozen DINOv3 scored 13.01%. For cross-sensor searches, the joint model scored 38.60% mAP and 29.23% Rank-1 from optical to SAR, and 20.58% mAP and 11.94% Rank-1 from SAR to optical. Mean cross-sensor mAP was 29.59%, compared with 43.83% previously measured using published TransOSS weights.
+
+Where retrieval failed
+
+The joint model returned the correct ship first in just 1 of 55 mixed-gallery searches where only optical matches existed. It succeeded in 6 of 21 searches with SAR matches only and 9 of 12 with matches from both sensors. The groups differed in size and in the number of available matches. The hardest case was also the most common: a radar query with only optical images of the same ship in the gallery.
+
+What the evidence supports
+
+In the additional official SAR-to-SAR test, only 33 of 88 queries had a second radar image of the same ship in the 190-image gallery. The highest result among these four configurations came from 60 epochs of SAR-only fine-tuning (63.60% mAP, 54.55% Rank-1). Extending that model to 120 epochs raised mean SAR-to-SAR mAP on the development folds from 55.06% to 59.18%, but official test mAP fell to 59.13%. The number of correct first matches fell from 18/33 to 16/33, a net difference of 6.06 percentage points. Joint training also used more ship identities and optimizer updates. A controlled follow-up would hold both quantities fixed to measure the contribution of optical training images.

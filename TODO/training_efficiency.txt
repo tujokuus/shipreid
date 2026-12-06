@@ -1,0 +1,35 @@
+Training efficiency experiments
+
+[ ] Finish the current ResNet-18 tuning run with its existing settings. Run
+    the benchmarks after it finishes and before starting an Optuna study.
+    A second CPU-heavy job would compete with it and distort the timings.
+
+[ ] Compare three CPU configurations on this machine
+    A. One training process with four PyTorch threads (current baseline).
+    B. One training process with eight PyTorch threads.
+    C. Two independent fold processes with four PyTorch threads each.
+    Give each configuration the same two fold workloads. Run them sequentially
+    for A and B and concurrently for C. Use identical initial checkpoints,
+    seeds, batch sizes and a fixed number of epochs. Include validation and
+    checkpoint writes. Use separate benchmark folders so saved production
+    results cannot cause a run to skip work or overwrite a model.
+    Record total wall time, combined completed epochs per hour, time per epoch
+    and peak RAM across workers. Repeat timings before choosing a configuration.
+
+[ ] If two workers improve throughput, add fold-level scheduling. Each worker
+    owns its fold checkpoints. The parent process writes the shared reports.
+    Check that interrupting and resuming retains both workers' progress.
+
+[ ] Test a RAM cache for HOSS image tensors. Decoded images are already in
+    RAM. Resize, convert and normalize each image once. Keep random flips in
+    the training loop. Check tensor equality on sample images and measure
+    cold-start cost, epoch time and peak RAM, including any per-worker copies.
+
+[ ] Test bounded batch prefetching separately for optical/SAR pretraining.
+    Read and decode the next image pairs while the current batch trains.
+    Preserve pair order and identities. Compare pairs per second and peak RAM
+    with the current synchronous loader using the same pairs and batch size.
+
+[ ] Change one factor at a time, then benchmark the best combination. Check
+    validation scores and best-checkpoint restoration. Record the timings
+    and chosen configuration in EXPERIMENT_TRACKER.md before the next study.

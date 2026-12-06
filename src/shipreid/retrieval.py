@@ -25,6 +25,10 @@ NATIVE_CACHE_VERSION = "68a772d489cd78cba72cfc9b7bbdfb4ef6e6edcc0a3c3adbcabd8ee8
 RESIZED_CACHE_VERSION = "97c49f336bed3d953aaa0e19a44aed1e53c51cfb9ad630ab3aa208de1b79cf0e"
 
 
+class InvalidSARCropError(ValueError):
+    """The SAR pixels cannot be scaled by a finite, positive crop maximum."""
+
+
 def transoss_preprocess(input_size: tuple[int, int]) -> transforms.Compose:
     return transforms.Compose([
         transforms.Resize(input_size),
@@ -102,7 +106,7 @@ def decode_crop(
             pixels = np.asarray(image, dtype=np.float32)
             maximum = pixels.max()
             if not np.isfinite(pixels).all() or maximum <= 0:
-                raise ValueError(f"Invalid SAR pixels in {member}")
+                raise InvalidSARCropError(f"Invalid SAR pixels in {member}")
             gray = (pixels / maximum * 255).astype(np.uint8)
             rgb_image = Image.fromarray(gray).convert("RGB")
         else:

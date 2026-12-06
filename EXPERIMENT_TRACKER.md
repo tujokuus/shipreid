@@ -1,5 +1,9 @@
 # Experiment tracker
 
+## SAR-only fine-tuning and mixed-gallery retrieval
+
+Five identity-disjoint official-training folds compare frozen DINOv3-Small encoder features and the saved 120-epoch joint geometry/stem ResNet with SAR-only fine-tuning at epochs 60 and 120. The SAR-only arm starts from the same optical/SAR-pretrained encoder. Each fold logs its training identity count, distinct SAR pairs and optimizer steps per epoch for both recipes. Mixed-gallery SAR queries are grouped by the modalities of their available positives after self-match exclusion. The prior 12-job CPU pilot took 81.3 seconds at four workers versus 106.2 seconds at three, each with four threads. This run uses four four-thread workers, cached input tensors and per-epoch recovery. [Study runner](scripts/run_sar_retrieval_study.py)
+
 ## Five-fold ResNet-18 architecture comparison
 
 Started on 2 December 2026. Compare pixels only, native geometry, separate optical and SAR input convolutions, sensor-conditioned feature scale and bias, and cross-sensor alignment at weight 0.1. All five configurations use the same pretrained encoder and 60-epoch SGD recipe. The five development folds reserve 74, 72, 72, 72 and 71 of the 361 official training identities. The 25 development fits finish before the five official refits start. Each refit trains from the pretrained encoder on all 361 training identities and scores the official test, including the additional SAR → SAR protocol.

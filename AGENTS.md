@@ -1,6 +1,12 @@
 # CPU training
 
+## Project writing
+
+Use neutral English for technical documentation. First-person singular is appropriate in the portfolio when describing the author's own work. Avoid first-person plural for this individual project.
+
 ## Retrieval reporting
+
+Unless the user specifies otherwise, include an official HOSS test evaluation for each completed ship retrieval training experiment. Reserve all 176 official test identities throughout development. Select recipes and checkpoints using only official training identities, then refit the fixed recipes on the applicable official training data and evaluate the published query/gallery splits. For cross-validation or hyperparameter searches, perform this final evaluation after development and report it separately from validation.
 
 Include **SAR → SAR** alongside optical → SAR and SAR → optical when reporting retrieval results. Label SAR → SAR as an additional same-sensor protocol and identify the split. Use SAR queries and a SAR-only gallery, exclude the query image itself, and score queries that have another SAR image of the same ship in the gallery. Report mAP, Rank-1, eligible queries out of total SAR queries, and gallery size. If zero queries qualify, report the counts and mark the metrics unavailable. Keep the cross-sensor mean defined as the equally weighted mean of optical → SAR and SAR → optical. For completed runs, use saved model weights to compute any missing SAR → SAR metrics.
 
